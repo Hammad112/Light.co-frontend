@@ -410,74 +410,36 @@ export const analyticsApi = {
  */
 export const shopifyApi = {
   /**
-   * This endpoint would need to be added to the backend if needed
-   * For now, publishing is done through articlesApi.publish()
+   * List Shopify blogs
    */
-};
-
-/**
- * Utility: Create setup instructions for configuration
- */
-export const setupApi = {
-  /**
-   * Get configuration requirements
-   */
-  getRequirements: () => {
-    return {
-      apiKey: !config.api.apiKey,
-      shopifyDomain: config.shopify.enabled && !config.shopify.storeDomain,
-      claudeModel: !config.claude.model,
-    };
-  },
-
-  /**
-   * Validate that all required configs are set
-   */
-  canProceed: () => {
-    const requirements = setupApi.getRequirements();
-    return !Object.values(requirements).some((required) => required);
-  },
-};
-
-/**
- * Shopify API
- */
-export const shopifyApi = {
-  /**
-   * This endpoint would need to be added to the backend if needed
-   * For now, publishing is done through articlesApi.publish()
-   */
-};
-
-/**
- * Utility: Create setup instructions for configuration
- */
-export const setupApi = {
-  /**
-   * Get configuration requirements
-   */
-  getRequirements: () => {
-    return {
-      apiKey: !config.api.apiKey,
-      shopifyDomain: config.shopify.enabled && !config.shopify.storeDomain,
-      claudeModel: !config.claude.model,
-    };
-  },
-
-  /**
-   * Validate that all required configs are set
-   */
-  canProceed: () => {
-    const requirements = setupApi.getRequirements();
-    return !Object.values(requirements).some((required) => required);
-  },
-};
-
-// Shopify API
-export const shopifyApi = {
   listBlogs: async () => {
-    const { data } = await apiClient.get<ShopifyBlog[]>('/api/shopify/blogs');
+    const client = getApiClient();
+    const { data } = await client.get<ShopifyBlog[]>('/api/shopify/blogs');
     return data;
+  },
+};
+
+/**
+ * Utility: Create setup instructions for configuration
+ */
+export const setupApi = {
+  /**
+   * Get configuration requirements
+   */
+  getRequirements: () => {
+    return {
+      apiKey: !config.api.apiKey,
+      shopifyDomain: config.shopify.enabled && !config.shopify.storeDomain,
+      claudeModel: !config.claude.model,
+    };
+  },
+
+  /**
+   * Validate that all required configs are set
+   */
+  canProceed: () => {
+    const requirements = setupApi.getRequirements();
+    return !Object.values(requirements).some((required) => required);
   },
 };
 
