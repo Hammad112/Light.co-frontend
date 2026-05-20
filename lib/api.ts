@@ -406,6 +406,20 @@ export const analyticsApi = {
 };
 
 /**
+ * Dashboard API
+ */
+export const dashboardApi = {
+  /**
+   * Get dashboard statistics
+   */
+  getStats: async () => {
+    const client = getApiClient();
+    const { data } = await client.get('/api/dashboard/stats');
+    return data;
+  },
+};
+
+/**
  * Shopify API
  */
 export const shopifyApi = {
