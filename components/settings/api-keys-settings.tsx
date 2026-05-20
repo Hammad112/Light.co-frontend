@@ -277,34 +277,6 @@ export function ApiKeysSettings() {
     </div>
   );
 }
-                </Button>
-              </div>
-
-              <Alert>
-                <AlertDescription>
-                  <strong>Important:</strong> Shopify API credentials must be configured on the backend.
-                  <br />
-                  <br />
-                  Set these in your backend .env file:
-                  <code className="bg-slate-900 text-slate-100 p-2 rounded block mt-2 text-xs">
-                    SHOPIFY_STORE_DOMAIN=your-store.myshopify.com
-                    <br />
-                    SHOPIFY_ACCESS_TOKEN=shpat_xxxxx
-                    <br />
-                    SHOPIFY_DEFAULT_BLOG_ID=xxxxx
-                  </code>
-                </AlertDescription>
-              </Alert>
-
-              <Button onClick={handleSave} disabled={isSaving}>
-                {isSaving ? 'Saving...' : 'Save Settings'}
-              </Button>
-            </div>
-          </Card>
-        </TabsContent>
-
-        {/* Claude Settings */}
-        <TabsContent value="claude">
           <Card className="p-6 border border-zinc-200 dark:border-zinc-800">
             <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-6">
               Claude Model Configuration

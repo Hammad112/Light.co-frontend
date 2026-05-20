@@ -438,6 +438,8 @@ export const setupApi = {
     return !Object.values(requirements).some((required) => required);
   },
 };
+
+/**
  * Shopify API
  */
 export const shopifyApi = {
