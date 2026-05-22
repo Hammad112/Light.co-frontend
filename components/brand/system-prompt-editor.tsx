@@ -3,8 +3,9 @@
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { brandApi } from '@/lib/api';
 import { toast } from 'sonner';
 
 const DEFAULT_PROMPT = `You are an expert health tech writer for LIGHT Health, a clinical-grade home body scanner. Your articles are clinically precise, data-backed, and written for health-conscious audiences.
@@ -27,20 +28,29 @@ Article structure:
 6. CTA to learn more or try LIGHT`;
 
 export function SystemPromptEditor() {
+  const queryClient = useQueryClient();
+  const { data: brand } = useQuery({
+    queryKey: ['brand'],
+    queryFn: () => brandApi.getSettings(),
+  });
   const [prompt, setPrompt] = useState(DEFAULT_PROMPT);
-  const [isSaving, setIsSaving] = useState(false);
+  const initialized = useRef(false);
 
-  const handleSave = async () => {
-    setIsSaving(true);
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      toast.success('System prompt saved');
-    } catch {
-      toast.error('Failed to save prompt');
-    } finally {
-      setIsSaving(false);
+  useEffect(() => {
+    if (brand && !initialized.current) {
+      setPrompt(brand.system_prompt || DEFAULT_PROMPT);
+      initialized.current = true;
     }
-  };
+  }, [brand]);
+
+  const { mutate: save, isPending } = useMutation({
+    mutationFn: () => brandApi.updateSettings({ system_prompt: prompt }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['brand'] });
+      toast.success('System prompt saved');
+    },
+    onError: (e: any) => toast.error(e?.message || 'Failed to save prompt'),
+  });
 
   return (
     <Card className="p-6 border border-zinc-200 dark:border-zinc-800">
@@ -60,11 +70,11 @@ export function SystemPromptEditor() {
           {prompt.length} characters
         </span>
         <Button
-          onClick={handleSave}
-          disabled={isSaving}
+          onClick={() => save()}
+          disabled={isPending}
           className="bg-[#8ca8b6] hover:bg-[#7a9aa8] text-white"
         >
-          {isSaving ? 'Saving...' : 'Save Changes'}
+          {isPending ? 'Saving...' : 'Save Changes'}
         </Button>
       </div>
     </Card>

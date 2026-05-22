@@ -1,13 +1,39 @@
 'use client';
 
 import { Card } from '@/components/ui/card';
+import { useQuery } from '@tanstack/react-query';
+import { articlesApi } from '@/lib/api';
 
 export function CalendarStats() {
+  const { data } = useQuery({
+    queryKey: ['articles', 'calendar'],
+    queryFn: () => articlesApi.list(1, 100),
+    refetchInterval: 30000,
+  });
+  const items: any[] = data?.items ?? [];
+
+  const now = new Date();
+  const publishedThisMonth = items.filter((a) => {
+    if (a.status !== 'live' || !a.published_at) return false;
+    const d = new Date(a.published_at);
+    return (
+      !isNaN(d.getTime()) &&
+      d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth()
+    );
+  }).length;
+  const scheduled = items.filter((a) => a.status === 'scheduled').length;
+  const drafts = items.filter((a) => a.status === 'draft').length;
+  const scored = items.filter((a) => a.seo_score != null);
+  const avgSeo = scored.length
+    ? Math.round(scored.reduce((s, a) => s + a.seo_score, 0) / scored.length)
+    : 0;
+
   const stats = [
-    { label: 'Published This Month', value: 12 },
-    { label: 'Scheduled', value: 5 },
-    { label: 'In Draft', value: 3 },
-    { label: 'Avg SEO Score', value: '87/100' },
+    { label: 'Published This Month', value: publishedThisMonth },
+    { label: 'Scheduled', value: scheduled },
+    { label: 'In Draft', value: drafts },
+    { label: 'Avg SEO Score', value: scored.length ? `${avgSeo}/100` : '—' },
   ];
 
   return (

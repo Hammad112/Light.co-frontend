@@ -2,7 +2,10 @@
 
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { useState, useEffect, useRef } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { brandApi } from '@/lib/api';
 import { toast } from 'sonner';
 
 const DEFAULT_PILLARS = [
@@ -14,7 +17,25 @@ const DEFAULT_PILLARS = [
 ];
 
 export function ContentPillars() {
-  const [pillars, setPillars] = useState(DEFAULT_PILLARS);
+  const queryClient = useQueryClient();
+  const { data: brand } = useQuery({
+    queryKey: ['brand'],
+    queryFn: () => brandApi.getSettings(),
+  });
+  const [pillars, setPillars] = useState<string[]>(DEFAULT_PILLARS);
+  const initialized = useRef(false);
+
+  useEffect(() => {
+    if (brand && !initialized.current) {
+      try {
+        const parsed = JSON.parse(brand.content_pillars || '[]');
+        if (Array.isArray(parsed) && parsed.length > 0) setPillars(parsed);
+      } catch {
+        /* keep defaults */
+      }
+      initialized.current = true;
+    }
+  }, [brand]);
 
   const handleUpdate = (index: number, value: string) => {
     const updated = [...pillars];
@@ -22,14 +43,15 @@ export function ContentPillars() {
     setPillars(updated);
   };
 
-  const handleSave = async () => {
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 300));
+  const { mutate: save, isPending } = useMutation({
+    mutationFn: () =>
+      brandApi.updateSettings({ content_pillars: JSON.stringify(pillars) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['brand'] });
       toast.success('Content pillars saved');
-    } catch {
-      toast.error('Failed to save pillars');
-    }
-  };
+    },
+    onError: (e: any) => toast.error(e?.message || 'Failed to save pillars'),
+  });
 
   return (
     <Card className="p-6 border border-zinc-200 dark:border-zinc-800">
@@ -52,12 +74,13 @@ export function ContentPillars() {
         ))}
       </div>
 
-      <button
-        onClick={handleSave}
-        className="px-4 py-2 bg-[#8ca8b6] hover:bg-[#7a9aa8] text-white rounded-lg text-sm font-medium transition-colors"
+      <Button
+        onClick={() => save()}
+        disabled={isPending}
+        className="bg-[#8ca8b6] hover:bg-[#7a9aa8] text-white"
       >
-        Save Pillars
-      </button>
+        {isPending ? 'Saving...' : 'Save Pillars'}
+      </Button>
     </Card>
   );
 }

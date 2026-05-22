@@ -102,7 +102,7 @@ export const articlesApi = {
   list: async (page = 1, limit = 10): Promise<ArticleListResponse> => {
     const client = getApiClient();
     const { data } = await client.get<ArticleListResponse>('/api/articles', {
-      params: { page, limit },
+      params: { page, page_size: limit },
     });
     return data;
   },
@@ -147,122 +147,84 @@ export const articlesApi = {
 };
 
 /**
- * Article Generation API with SSE streaming
+ * Article Generation API with SSE streaming.
+ *
+ * Consumes the backend's SSE events: progress | streaming | quality | complete | error.
+ * Resolves with the `complete` event payload (the full generated article).
  */
 export const generationApi = {
-  /**
-   * Generate article with Server-Sent Events streaming
-   * @param request Generation request parameters
-   * @param onProgress Callback for progress events
-   * @param onArticle Callback when article is generated
-   * @param onQuality Callback when quality score is received
-   */
   generate: async (
     request: GenerateRequest,
     callbacks?: {
-      onProgress?: (data: { step: string; percent: number }) => void;
-      onArticle?: (article: Article) => void;
+      onProgress?: (data: any) => void;
+      onStreaming?: (data: { chunk: string }) => void;
       onQuality?: (score: QualityScore) => void;
       onError?: (error: string) => void;
     }
-  ): Promise<Article> => {
-    return new Promise((resolve, reject) => {
-      const apiKey = config.api.apiKey;
-      if (!apiKey) {
-        reject(new Error('API Key is required for generation'));
-        return;
-      }
+  ): Promise<any> => {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (config.api.apiKey) {
+      headers['x-api-key'] = config.api.apiKey;
+    }
 
-      const eventSource = new EventSource(
-        `${config.api.baseUrl}/api/generate`,
-        {
-          // EventSource doesn't support headers in standard way
-          // We'll use fetch with ResponseType.stream instead
-        }
-      );
-
-      // Use fetch with proper streaming instead of EventSource
-      const controller = new AbortController();
-
-      fetch(`${config.api.baseUrl}/api/generate`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': apiKey,
-        },
-        body: JSON.stringify(request),
-        signal: controller.signal,
-      })
-        .then((response) => {
-          if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-          }
-
-          if (!response.body) {
-            throw new Error('No response body');
-          }
-
-          const reader = response.body.getReader();
-          const decoder = new TextDecoder();
-          let buffer = '';
-
-          const readStream = async () => {
-            try {
-              while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-
-                buffer += decoder.decode(value, { stream: true });
-                const lines = buffer.split('\n');
-
-                // Keep last incomplete line in buffer
-                buffer = lines.pop() || '';
-
-                for (const line of lines) {
-                  if (line.startsWith('data: ')) {
-                    try {
-                      const eventData = JSON.parse(line.substring(6));
-                      const event = eventData.event as SSEEventType;
-
-                      switch (event) {
-                        case 'progress':
-                          callbacks?.onProgress?.(eventData.data);
-                          break;
-                        case 'article':
-                          callbacks?.onArticle?.(eventData.data);
-                          break;
-                        case 'quality':
-                          callbacks?.onQuality?.(eventData.data);
-                          break;
-                        case 'done':
-                          resolve(eventData.data);
-                          break;
-                        case 'error':
-                          callbacks?.onError?.(eventData.data.message);
-                          reject(new Error(eventData.data.message));
-                          break;
-                      }
-                    } catch (e) {
-                      console.error('Failed to parse event:', e);
-                    }
-                  }
-                }
-              }
-            } catch (error) {
-              if (error instanceof Error && error.name !== 'AbortError') {
-                callbacks?.onError?.(error.message);
-                reject(error);
-              }
-            }
-          };
-
-          readStream();
-        })
-        .catch((error) => {
-          callbacks?.onError?.(error.message);
-          reject(error);
-        });
+    const response = await fetch(`${config.api.baseUrl}/api/generate`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(request),
     });
+
+    if (!response.ok || !response.body) {
+      throw new Error(`Generation request failed (HTTP ${response.status})`);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let result: any = null;
+    let errorMsg: string | null = null;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        let evt: any;
+        try {
+          evt = JSON.parse(line.slice(6));
+        } catch {
+          continue;
+        }
+        switch (evt.event) {
+          case 'progress':
+            callbacks?.onProgress?.(evt.data);
+            break;
+          case 'streaming':
+            callbacks?.onStreaming?.(evt.data);
+            break;
+          case 'quality':
+            callbacks?.onQuality?.(evt.data);
+            break;
+          case 'complete':
+            result = evt.data;
+            break;
+          case 'error':
+            errorMsg = evt.data?.message || 'Generation failed';
+            callbacks?.onError?.(errorMsg);
+            break;
+        }
+      }
+    }
+
+    if (errorMsg) throw new Error(errorMsg);
+    if (!result) throw new Error('Generation ended without a result');
+    return result;
   },
 };
 

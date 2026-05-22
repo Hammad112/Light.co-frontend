@@ -5,60 +5,103 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Trash2, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { brandApi } from '@/lib/api';
 import { toast } from 'sonner';
 
-const INITIAL_KEYWORDS = [
-  { text: 'visceral fat', priority: 'high' as const },
-  { text: 'metabolic age', priority: 'high' as const },
-  { text: 'body composition', priority: 'high' as const },
-  { text: 'muscle mass', priority: 'medium' as const },
-  { text: 'inflammation markers', priority: 'medium' as const },
-  { text: 'DEXA scan alternative', priority: 'high' as const },
+type Priority = 'high' | 'medium' | 'low';
+interface Keyword {
+  text: string;
+  priority: Priority;
+}
+
+const INITIAL_KEYWORDS: Keyword[] = [
+  { text: 'visceral fat', priority: 'high' },
+  { text: 'metabolic age', priority: 'high' },
+  { text: 'body composition', priority: 'high' },
+  { text: 'muscle mass', priority: 'medium' },
+  { text: 'inflammation markers', priority: 'medium' },
+  { text: 'DEXA scan alternative', priority: 'high' },
 ];
 
+const priorityColors: Record<Priority, string> = {
+  high: 'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300',
+  medium: 'bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300',
+  low: 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300',
+};
+
 export function KeywordPoolManager() {
-  const [keywords, setKeywords] = useState(INITIAL_KEYWORDS);
+  const queryClient = useQueryClient();
+  const { data: brand } = useQuery({
+    queryKey: ['brand'],
+    queryFn: () => brandApi.getSettings(),
+  });
+  const [keywords, setKeywords] = useState<Keyword[]>(INITIAL_KEYWORDS);
   const [newKeyword, setNewKeyword] = useState('');
+  const initialized = useRef(false);
+
+  useEffect(() => {
+    if (brand && !initialized.current) {
+      try {
+        const parsed = JSON.parse(brand.keyword_pool || '[]');
+        if (Array.isArray(parsed) && parsed.length > 0) setKeywords(parsed);
+      } catch {
+        /* keep defaults */
+      }
+      initialized.current = true;
+    }
+  }, [brand]);
 
   const handleAddKeyword = () => {
     if (!newKeyword.trim()) {
       toast.error('Please enter a keyword');
       return;
     }
-
-    setKeywords([...keywords, { text: newKeyword, priority: 'medium' }]);
+    setKeywords([...keywords, { text: newKeyword.trim(), priority: 'medium' }]);
     setNewKeyword('');
-    toast.success('Keyword added');
   };
 
   const handleDeleteKeyword = (index: number) => {
     setKeywords(keywords.filter((_, i) => i !== index));
-    toast.success('Keyword removed');
   };
 
   const togglePriority = (index: number) => {
-    const priorities = ['high', 'medium', 'low'];
-    const current = keywords[index].priority;
-    const currentIndex = priorities.indexOf(current);
-    const nextPriority = priorities[(currentIndex + 1) % priorities.length];
-    
+    const order: Priority[] = ['high', 'medium', 'low'];
     const updated = [...keywords];
-    updated[index].priority = nextPriority as any;
+    const current = order.indexOf(updated[index].priority);
+    updated[index] = {
+      ...updated[index],
+      priority: order[(current + 1) % order.length],
+    };
     setKeywords(updated);
   };
 
-  const priorityColors = {
-    high: 'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300',
-    medium: 'bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300',
-    low: 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300',
-  };
+  const { mutate: save, isPending } = useMutation({
+    mutationFn: () =>
+      brandApi.updateSettings({ keyword_pool: JSON.stringify(keywords) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['brand'] });
+      toast.success('Keyword pool saved');
+    },
+    onError: (e: any) => toast.error(e?.message || 'Failed to save keywords'),
+  });
 
   return (
     <Card className="p-6 border border-zinc-200 dark:border-zinc-800">
-      <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">
-        Keyword Pool Manager
-      </h2>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">
+          Keyword Pool Manager
+        </h2>
+        <Button
+          onClick={() => save()}
+          disabled={isPending}
+          className="bg-[#8ca8b6] hover:bg-[#7a9aa8] text-white"
+          size="sm"
+        >
+          {isPending ? 'Saving...' : 'Save Pool'}
+        </Button>
+      </div>
 
       <div className="flex gap-2 mb-6">
         <Input
@@ -76,29 +119,22 @@ export function KeywordPoolManager() {
         </Button>
       </div>
 
-      <Button variant="outline" size="sm" className="mb-6">
-        Import CSV
-      </Button>
-
       <div className="space-y-2">
         {keywords.map((keyword, i) => (
           <div
             key={i}
             className="flex items-center justify-between p-3 bg-zinc-50 dark:bg-zinc-900/50 rounded-lg border border-zinc-200 dark:border-zinc-800"
           >
-            <div className="flex items-center gap-3 flex-1">
-              <span className="text-sm text-zinc-900 dark:text-white">{keyword.text}</span>
-            </div>
+            <span className="text-sm text-zinc-900 dark:text-white">
+              {keyword.text}
+            </span>
             <div className="flex items-center gap-2">
-              <button
-                onClick={() => togglePriority(i)}
-                className="cursor-pointer"
-              >
+              <button onClick={() => togglePriority(i)} className="cursor-pointer">
                 <Badge
-                  className={`text-xs cursor-pointer ${priorityColors[keyword.priority]}`}
+                  className={`text-xs cursor-pointer ${priorityColors[keyword.priority] || priorityColors.medium}`}
                   variant="outline"
                 >
-                  {keyword.priority.toUpperCase()}
+                  {(keyword.priority || 'medium').toUpperCase()}
                 </Badge>
               </button>
               <Button
@@ -116,7 +152,8 @@ export function KeywordPoolManager() {
 
       <div className="mt-6 pt-6 border-t border-zinc-200 dark:border-zinc-800">
         <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          Total keywords: {keywords.length}
+          Total keywords: {keywords.length} — click a priority badge to cycle it,
+          then "Save Pool" to persist.
         </p>
       </div>
     </Card>

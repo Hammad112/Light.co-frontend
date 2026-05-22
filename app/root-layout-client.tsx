@@ -15,7 +15,7 @@ export function RootLayoutClient({ children }: { children: ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <div className="flex h-screen bg-background">
           <Sidebar />
-          <div className="flex flex-col flex-1 overflow-hidden">
+          <div className="flex flex-col flex-1 overflow-hidden md:ml-60">
             <TopBar />
             <main className="flex-1 overflow-auto">
               {children}

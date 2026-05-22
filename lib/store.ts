@@ -1,15 +1,17 @@
 import { create } from 'zustand';
-import { Article } from './types';
+import { Article, QualityScore } from './types';
 
 interface GeneratorState {
   selectedKeywords: string[];
   generatedArticle: Article | null;
+  qualityScore: QualityScore | null;
   isGenerating: boolean;
   publishStatus: 'idle' | 'publishing' | 'published' | 'error';
   publishError?: string;
-  
+
   setSelectedKeywords: (keywords: string[]) => void;
   setGeneratedArticle: (article: Article | null) => void;
+  setQualityScore: (score: QualityScore | null) => void;
   setIsGenerating: (generating: boolean) => void;
   setPublishStatus: (status: GeneratorState['publishStatus']) => void;
   setPublishError: (error?: string) => void;
@@ -19,18 +21,21 @@ interface GeneratorState {
 export const useGeneratorStore = create<GeneratorState>((set) => ({
   selectedKeywords: [],
   generatedArticle: null,
+  qualityScore: null,
   isGenerating: false,
   publishStatus: 'idle',
   publishError: undefined,
-  
+
   setSelectedKeywords: (keywords) => set({ selectedKeywords: keywords }),
   setGeneratedArticle: (article) => set({ generatedArticle: article }),
+  setQualityScore: (score) => set({ qualityScore: score }),
   setIsGenerating: (generating) => set({ isGenerating: generating }),
   setPublishStatus: (status) => set({ publishStatus: status }),
   setPublishError: (error) => set({ publishError: error }),
   reset: () => set({
     selectedKeywords: [],
     generatedArticle: null,
+    qualityScore: null,
     isGenerating: false,
     publishStatus: 'idle',
     publishError: undefined,
@@ -46,7 +51,7 @@ interface UIState {
 }
 
 export const useUIStore = create<UIState>((set) => ({
-  sidebarOpen: true,
+  sidebarOpen: false,
   selectedDate: undefined,
   
   setSidebarOpen: (open) => set({ sidebarOpen: open }),

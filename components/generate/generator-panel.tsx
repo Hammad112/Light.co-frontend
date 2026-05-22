@@ -10,7 +10,6 @@ import { Switch } from '@/components/ui/switch';
 import { Sparkles, Zap } from 'lucide-react';
 import { useGeneratorStore } from '@/lib/store';
 import { useState } from 'react';
-import { GenerateArticleRequest } from '@/lib/types';
 import { generationApi } from '@/lib/api';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
@@ -75,32 +74,36 @@ export function GeneratorPanel() {
 
     setIsLoading(true);
     setIsGenerating(true);
+    useGeneratorStore.setState({ generatedArticle: null, qualityScore: null });
 
     try {
-      const request: GenerateArticleRequest = {
+      // Backend GenerateRequest expects snake_case fields.
+      const request = {
         keywords: selectedKeywords,
-        articleType: articleType as any,
-        audience: audience as any,
-        wordCount: parseInt(wordCount) as any,
+        article_type: articleType,
+        audience: audience,
+        word_count: parseInt(wordCount),
         angle: angle || undefined,
-        internalLinks,
-        schemaMarkup,
+        internal_links: internalLinks,
       };
 
-      // Try streaming first, fallback to JSON
-      try {
-        await generationApi.generate(request, (progress) => {
-          console.log('[v0] Generation progress:', progress);
-        });
-      } catch {
-        const article = await generationApi.generateJSON(request);
-        useGeneratorStore.setState({ generatedArticle: article });
-      }
+      let quality = null;
+      const article = await generationApi.generate(request, {
+        onProgress: (p) => console.log('[generate] progress:', p),
+        onQuality: (q) => {
+          quality = q;
+        },
+        onError: (e) => console.error('[generate] error:', e),
+      });
 
+      useGeneratorStore.setState({
+        generatedArticle: article,
+        qualityScore: quality,
+      });
       toast.success('Article generated successfully!');
-    } catch (error) {
-      console.error('[v0] Generation error:', error);
-      toast.error('Failed to generate article. Make sure the API is connected.');
+    } catch (error: any) {
+      console.error('[generate] error:', error);
+      toast.error(error?.message || 'Failed to generate article.');
     } finally {
       setIsLoading(false);
       setIsGenerating(false);
@@ -274,7 +277,7 @@ export function GeneratorPanel() {
             </Button>
           </motion.div>
           <p className="text-xs text-slate-600 dark:text-slate-400 text-center font-medium">
-            Powered by claude-sonnet-4 · ~15 sec
+            Powered by Claude Haiku 4.5 · ~25 sec
           </p>
         </motion.div>
       </div>

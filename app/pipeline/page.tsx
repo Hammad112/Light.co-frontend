@@ -12,7 +12,7 @@ export default function PipelinePage() {
     <div className="relative min-h-screen">
       <GradientOverlay />
       
-      <div className="relative z-10 p-8 ml-60 space-y-8">
+      <div className="relative z-10 p-4 md:p-8 space-y-8">
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-4xl font-bold bg-gradient-to-r from-orange-600 via-red-600 to-pink-600 bg-clip-text text-transparent mb-2">

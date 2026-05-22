@@ -10,7 +10,10 @@
 const configObject = {
   // API Configuration
   api: {
-    baseUrl: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001',
+    // Empty => same-origin relative '/api' paths, proxied to the backend by
+    // Next.js rewrites (next.config.mjs). Works in local dev and on Vercel
+    // with no env var needed.
+    baseUrl: process.env.NEXT_PUBLIC_API_URL ?? '',
     apiKey: process.env.NEXT_PUBLIC_API_KEY || '',
     timeout: 30000,
   },
